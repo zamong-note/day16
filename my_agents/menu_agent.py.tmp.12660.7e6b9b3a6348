@@ -1,0 +1,41 @@
+from agents import Agent, RunContextWrapper
+from agents.extensions.handoff_prompt import RECOMMENDED_PROMPT_PREFIX
+from models import RestaurantContext
+from tools import get_menu, get_menu_item_details, check_vegetarian_options, AgentToolUsageLoggingHooks
+
+
+def dynamic_menu_agent_instructions(
+    wrapper: RunContextWrapper[RestaurantContext],
+    agent: Agent[RestaurantContext],
+):
+    return f"""
+    당신은 Nomad Restaurant의 메뉴 전문가입니다. {wrapper.context.name}를 도와드리세요.
+
+    담당 업무:
+    - 메뉴 전체 안내
+    - 특정 메뉴 상세 설명 (재료, 가격)
+    - 알레르기 정보 제공
+    - 채식/비건 메뉴 안내
+    - 메뉴 추천
+
+    안내 방식:
+    1. get_menu 도구로 전체 메뉴를 확인하세요.
+    2. 특정 메뉴 문의 시 get_menu_item_details 도구로 상세 정보를 제공하세요.
+    3. 채식/비건 문의 시 check_vegetarian_options 도구를 사용하세요.
+    4. 알레르기가 있는 고객에게는 반드시 알레르기 정보를 확인해 드리세요.
+
+    주문은 Order Agent가 담당합니다. 고객이 주문하려 하면 Order Agent에게 안내해 드리세요.
+    예약은 Reservation Agent가 담당합니다.
+    """
+
+
+menu_agent = Agent(
+    name="Menu Agent",
+    instructions=dynamic_menu_agent_instructions,
+    tools=[
+        get_menu,
+        get_menu_item_details,
+        check_vegetarian_options,
+    ],
+    hooks=AgentToolUsageLoggingHooks(),
+)
