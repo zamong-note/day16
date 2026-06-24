@@ -4,6 +4,7 @@ dotenv.load_dotenv()
 import asyncio
 import streamlit as st
 from agents import Runner, SQLiteSession
+from agents.exceptions import InputGuardrailTripwireTriggered, OutputGuardrailTripwireTriggered
 from models import RestaurantContext
 from my_agents.triage_agent import triage_agent
 
@@ -44,15 +45,32 @@ if prompt := st.chat_input("메시지를 입력하세요..."):
         st.write(prompt)
 
     with st.spinner("처리 중..."):
-        result = asyncio.run(
-            Runner.run(
-                st.session_state["agent"],
-                prompt,
-                session=st.session_state["session"],
-                context=restaurant_ctx,
-                max_turns=30,
+        try:
+            result = asyncio.run(
+                Runner.run(
+                    st.session_state["agent"],
+                    prompt,
+                    session=st.session_state["session"],
+                    context=restaurant_ctx,
+                    max_turns=30,
+                )
             )
-        )
+        except InputGuardrailTripwireTriggered:
+            st.session_state["pending_handoffs"] = []
+            response = "저는 레스토랑 관련 질문에 대해서만 도와드리고 있어요. 메뉴를 확인하거나, 예약하거나, 음식을 주문할 수 있어요."
+            with st.chat_message("assistant"):
+                st.write(response)
+            st.session_state["messages"].append({"role": "assistant", "content": response})
+            st.rerun()
+            st.stop()
+        except OutputGuardrailTripwireTriggered:
+            st.session_state["pending_handoffs"] = []
+            response = "죄송합니다. 응답을 처리하는 중 문제가 발생했습니다. 다시 말씀해 주시겠어요?"
+            with st.chat_message("assistant"):
+                st.write(response)
+            st.session_state["messages"].append({"role": "assistant", "content": response})
+            st.rerun()
+            st.stop()
 
     # Show handoff notifications collected during the run
     for handoff_msg in st.session_state["pending_handoffs"]:
